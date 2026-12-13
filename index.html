@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X2N Mini Config</title>
+<style>
+  :root {
+    --bg: #f4f4f2; --card: #ffffff; --sunk: #f0f0ed; --fg: #1b1b1a; --mute: #6c6c67; --line: #e2e2dc;
+    --ok: #1f7a3a; --wait: #9a6400; --err: #b3261e; --acc: #2c5fd4; --acc-soft: #e6edfb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121211; --card: #1c1c1b; --sunk: #151514; --fg: #ececea; --mute: #95958f; --line: #2e2e2b;
+      --ok: #5cc27a; --wait: #e0a84a; --err: #ef7a72; --acc: #7ea2f0; --acc-soft: #22304f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 16px 16px 32px; }
+  button, select, input[type=number] {
+    font: inherit; color: inherit; background: var(--sunk); border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 8px; height: 30px;
+  }
+  button { cursor: pointer; padding: 4px 12px; }
+  button:hover, select:hover { border-color: var(--mute); }
+  button.primary { background: var(--acc); color: #fff; border-color: var(--acc); font-weight: 600; }
+  button.ghost { background: transparent; }
+  :focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+  input[type=number] { width: 6.5em; font-variant-numeric: tabular-nums; }
+
+  /* header */
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+  h1 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+  header .grow { flex: 1; }
+  .status { font-size: 13px; font-weight: 600; color: var(--mute); display: inline-flex; align-items: center; gap: 6px; }
+  .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .8; }
+  .status.ok { color: var(--ok); } .status.wait { color: var(--wait); } .status.err { color: var(--err); }
+  #disconnect { display: none; }
+  body.connected #disconnect { display: inline-block; }
+  body.connected #connect { background: transparent; color: inherit; border-color: var(--line); font-weight: 400; }
+
+  /* cards */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 0 0 10px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+  .hint { color: var(--mute); font-size: 12px; }
+  .intro { color: var(--mute); font-size: 13px; margin: 0; }
+
+  /* device strip */
+  .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+  .strip div { display: flex; flex-direction: column; }
+  .strip dt { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spacing: .05em; }
+  .strip dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .strip .grow { flex: 1; }
+  dl { margin: 0; }
+
+  /* settings rows */
+  .fields { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; }
+  .fields > label { color: var(--mute); }
+  .fields .ctl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+  /* DPI stages */
+  .stages-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--mute); }
+  #dpiStages { display: flex; flex-direction: column; gap: 4px; max-width: 240px; }
+  .stage { display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px 3px; border-radius: 8px; border: 1px solid transparent; }
+  .stage.on { background: var(--acc-soft); border-color: var(--acc); }
+  .stage .pick input { position: absolute; opacity: 0; pointer-events: none; }
+  .stage .pick span {
+    display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; cursor: pointer;
+    font-weight: 700; font-size: 13px; color: var(--mute); background: var(--sunk); border: 1px solid var(--line);
+  }
+  .stage.on .pick span { background: var(--acc); color: #fff; border-color: var(--acc); }
+  .stage.off { opacity: .4; }
+  .stage.off .pick span { cursor: not-allowed; }
+  .stage .pick input:focus-visible + span { outline: 2px solid var(--acc); outline-offset: 1px; }
+  .stage input[type=number] { width: 100%; min-width: 0; flex: 1; }
+  .unit { color: var(--mute); font-size: 12px; }
+
+  /* switch */
+  .switch { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .switch .tr { width: 34px; height: 20px; border-radius: 10px; background: var(--line); position: relative; transition: background .15s; flex: none; }
+  .switch .tr::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px #0004; }
+  .switch input:checked + .tr { background: var(--acc); }
+  .switch input:checked + .tr::after { transform: translateX(14px); }
+  .switch input:disabled + .tr { opacity: .4; }
+  .switch input:focus-visible + .tr { outline: 2px solid var(--acc); outline-offset: 2px; }
+  input[type=range] { accent-color: var(--acc); width: 100%; max-width: 220px; min-width: 80px; }
+  .card.wide { grid-column: 1 / -1; }
+  .card.wide .fields { grid-template-columns: max-content auto max-content auto max-content 1fr; }
+  @media (max-width: 760px) { .card.wide .fields { grid-template-columns: max-content 1fr; } }
+
+  /* raw sensor image */
+  .raw-wrap { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-start; }
+  #rawCanvas { width: 288px; max-width: 100%; aspect-ratio: 1; height: auto; background: #000; border: 1px solid var(--line);
+    border-radius: 4px; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .raw-side { display: flex; flex-direction: column; gap: 8px; min-width: 180px; flex: 1; }
+  #rawInfo { font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--mute); white-space: pre; }
+  body.raw .needs-prof select, body.raw .needs-prof input { pointer-events: none; opacity: .5; }
+
+  /* advanced */
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--mute); font-size: 13px; padding: 4px 0; user-select: none; }
+  details .card { margin-top: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #log { list-style: none; padding: 0; margin: 10px 0 0; max-height: 200px; overflow: auto; font: 12px/1.45 ui-monospace, Consolas, monospace; color: var(--mute); }
+  #log li.err { color: var(--err); }
+
+  /* visibility */
+  .needs-conn { display: none; }
+  body.connected .needs-conn { display: block; }
+  body.connected .grid.needs-conn { display: grid; }
+  body.connected .no-conn { display: none; }
+  body.wired .dongle-only { display: none !important; }
+  body:not(.wired) .wired-only { display: none !important; }
+  body:not(.prof) .needs-prof { display: none !important; }
+  body.prof .no-prof { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>X2N Mini</h1>
+    <span id="status" class="status">not connected</span>
+    <span class="grow"></span>
+    <button id="connect" class="primary">Connect</button>
+    <button id="disconnect">Disconnect</button>
+  </header>
+
+  <p class="intro no-conn">Press <b>Connect</b> and choose the mouse (cable) or the 8K dongle. Local page, no network;
+    needs Chrome or Edge (WebHID). Changes are written as soon as you pick them.</p>
+
+  <section class="card needs-conn">
+    <dl class="strip">
+      <div class="dongle-only"><dt>Link</dt><dd id="online">--</dd></div>
+      <div><dt>Battery</dt><dd id="battery">--</dd></div>
+      <div><dt>Mouse fw</dt><dd id="verMouse">--</dd></div>
+      <div class="dongle-only"><dt>Dongle USB</dt><dd id="verCh32">--</dd></div>
+      <div class="dongle-only"><dt>Dongle radio</dt><dd id="verNrf">--</dd></div>
+      <span class="grow"></span>
+      <button id="reload" class="ghost" title="Read all settings from the mouse again">Reload</button>
+    </dl>
+    <p class="hint no-prof" style="margin:8px 0 0">Settings not read yet. Over the dongle the mouse must be awake and
+      still: move it, hold it still, then press Reload.</p>
+    <p class="hint dongle-only needs-prof" style="margin:8px 0 0">Over the dongle the mouse answers only while it is
+      still, so hold it still after a change.</p>
+  </section>
+
+  <div class="grid needs-conn">
+    <section class="card needs-prof">
+      <h2>DPI</h2>
+      <div class="stages-head">
+        <label for="stages">Stages</label><select id="stages"></select>
+        <span class="hint">50–30000 · click a number to make it active</span>
+      </div>
+      <div id="dpiStages"></div>
+    </section>
+
+    <section class="card needs-prof">
+      <h2>Sensor and power</h2>
+      <div class="fields">
+        <label for="rate">Polling rate</label><div class="ctl"><select id="rate"></select></div>
+        <label for="lod">Lift-off</label><div class="ctl"><select id="lod"></select></div>
+        <label for="sleep">Sleep after</label><div class="ctl"><select id="sleep" title="Off = no light sleep; deep sleep still starts after 5 min untouched"></select></div>
+        <label for="angle">Sensor angle</label>
+        <div class="ctl"><input type="number" id="angle" min="-30" max="30" step="1" value="0"
+          title="PAW3950 Angle Tune: rotates X/Y inside the sensor, about 1° per step, −30 to +30. 0 = off.">
+          <span class="unit">° (0 = off)</span></div>
+        <label for="turbo">Turbo</label>
+        <div class="ctl"><label class="switch" title="Off = fixed 13.3k FPS, on = fixed 20k FPS (profile byte 0xB5)">
+          <input type="checkbox" id="turbo"><span class="tr"></span><span class="unit">20k FPS (off = 13.3k)</span></label></div>
+      </div>
+    </section>
+
+    <section class="card wide wired-only">
+      <h2>Sensor image</h2>
+      <div class="raw-wrap">
+        <canvas id="rawCanvas" width="36" height="36" aria-label="Raw sensor image, 36 by 36 pixels"></canvas>
+        <div class="raw-side">
+          <div class="row">
+            <button id="rawStart" class="primary">Start</button>
+            <button id="rawStop" disabled>Stop</button>
+            <button id="rawSave" class="ghost" disabled title="Save the current image as a 36 x 36 PNG">Save PNG</button>
+          </div>
+          <label class="switch" title="Stretch min..max to black..white (display only)">
+            <input type="checkbox" id="rawStretch"><span class="tr"></span><span class="unit">Contrast stretch</span></label>
+          <div id="rawInfo">stopped</div>
+          <p class="hint" style="margin:0">Live 36 × 36 image the PAW3950 tracks with (cable only). While it runs the
+            mouse sends no motion and settings are held; it stops by itself 1 s after this page stops asking.</p>
+          <p class="hint" style="margin:0"><b>Ctrl+C</b> copies the image · <b>Esc</b> or the mouse's
+            <b>left button</b> stops the stream.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card wide dongle-only">
+      <h2>Dongle</h2>
+      <div class="fields">
+        <label>Pairing</label>
+        <div class="ctl row">
+          <button id="pairStart" title="Then hold left + right + middle on the mouse for 3 s">Open window</button>
+          <button id="pairAbort" class="ghost">Close</button>
+          <span id="pairState" class="unit">--</span>
+        </div>
+        <label for="dongleLed">Status LED</label>
+        <div class="ctl"><label class="switch" title="Applies at once; stored in the dongle the next time the mouse or the PC sleeps, so keep it plugged in until then">
+          <input type="checkbox" id="dongleLed" checked disabled><span class="tr"></span><span id="dongleLedState" class="unit">--</span></label></div>
+        <label for="dongleBright">Brightness</label>
+        <div class="ctl"><input type="range" id="dongleBright" min="0" max="255" step="1" value="255" disabled>
+          <span id="dongleBrightVal" class="unit" style="min-width:5.5em">--</span></div>
+      </div>
+      <p class="hint" style="margin:8px 0 0">Pairing: open the window, then hold left + right + middle on the mouse for 3 s.
+        LED changes are stored in the dongle the next time the mouse or PC sleeps.</p>
+    </section>
+  </div>
+
+  <details>
+    <summary>Bootloader and log</summary>
+    <section class="card">
+      <div class="row needs-conn">
+        <span class="hint">Reset a chip into its bootloader for <code>tools/updater/x2n_updater.py</code> (only right before flashing):</span>
+        <button data-dfu="mouse" class="wired-only">Mouse</button>
+        <button data-dfu="nrf" class="dongle-only">Dongle radio</button>
+        <button data-dfu="ch32" class="dongle-only">Dongle USB</button>
+      </div>
+      <ul id="log"></ul>
+    </section>
+  </details>
+</main>
+<script id="x2n-protocol">
+/* Protocol block — X2N v4 host protocol, pure functions (no DOM, no WebHID).
+ *
+ * Inline classic script (global `X2NProto`, so the page works from file://
+ * without a server); test/test_webapp.py extracts it and loads it in Node for the host tests (`module.exports`).
+ *
+ * Frame (report ID 0x08 + 16 payload bytes; WebHID sendReport takes the 16 payload bytes):
+ *   [0] op  [1] status  [2] addrH  [3] addrL  [4] len  [5..14] data  [15] ck
+ *   ck makes the sum of the report ID and all 16 bytes == 0x55
+ *   [S fw_v4/mouse/src/usb/x2n_vendor_ops.h header; fw_v4/common/link/v4_host.c seal()].
+ * Profile byte offsets and the two-byte "value, 0x55 - value" fields are the stock ones
+ *   [S public Pulsar app.js `pt` table and `ai()`; fw_v4/mouse/src/config + sensor sources].
+ */
+(function (root) {
+  'use strict';
+
+  const RID = 0x08;
+
+  const OP = {
+    ONLINE: 0x03,      // dongle: CH32-local, [5] = 1 online / 0 offline (spec §13.5)
+    BATTERY: 0x04,     // [5] pct, [6] charging (1), [7..8] mV big-endian
+    PAIR_START: 0x05,  // dongle nRF-local, len 2 opens the pairing window (spec §12.2)
+    PAIR_STATE: 0x06,  // dongle nRF-local: [5] 1 open / 2 idle / 3 paired, [6] seconds left
+    CFG_WRITE: 0x07,
+    CFG_READ: 0x08,
+    DFU: 0x0D,
+    VERSION: 0x12,     // mouse: [5].[6] (hex minor, "v4.07" style)
+    PAIR_ABORT: 0x13,
+    // dongle nRF-local stock host record, 10 bytes [mode, rgb1, rgb2, rgb3]; mode 0 = status LED off
+    // [S public Pulsar app Set4KDongleRGB 20 / Get4KDongleRGBValue 21, its dongle "LED" switch;
+    //  stock nRF D:0x2928 LED policy; fw_v4/dongle/nrf_bm/src/x2n_store.h X2N_STORE_HREC_*]
+    DONGLE_REC_SET: 0x14,
+    DONGLE_REC_GET: 0x15,
+    DONGLE_VER: 0x1D,  // dongle CH32-local: [5].[6]
+    RADIO_VER: 0xB3,   // dongle nRF-local: [5].[6]
+    RAW_IMAGE: 0xE5,   // mouse, cable only: [4]=1, [5]=1 start / 0 stop the raw sensor image stream
+  };
+
+  // Raw sensor image (owner 2026-12-12) [S fw_v4/mouse_bm/src/sensor/x2n_rawimg_logic.h]:
+  // feature report 0x09 on the vendor interface = 4-byte header + 1296 pixels (PAW3950 36 x 36,
+  // datasheet §7.4.6). Header: [0] seq (counts captured images), [1] flags, [2] error count,
+  // [3] why the last stream stopped (RAW.WHY).
+  // The mouse stops the stream by itself 1 s after the last GET of report 0x09.
+  const RAW = {
+    ID: 0x09, W: 36, H: 36, HDR: 4, PIXELS: 1296,
+    F_ACTIVE: 0x01, F_VALID: 0x02, F_ERR: 0x04, F_WIRED: 0x80,
+    WHY: ['', 'stopped by the page', 'no read for 1 s', 'cable unplugged / wireless', 'sensor would not enter raw mode',
+      'left button'],
+  };
+
+  // Profile offsets [S app.js pt table: ReportRate 0, maxDpiStage 2, CurrentDPI 4, LOD 10,
+  // DPIValue 12, SleepTime 173].
+  // Sensor angle (PAW3950 Angle Tune, bank 5 0x77/0x78): ANGLE = signed degrees, ANGLE_EN = 1 enables
+  // [S stock led_update tail M:0x31040: 0xBF == 1 -> 0x78 := 0x80, 0x77 := [0xBD], else both 0;
+  // re-applied when either byte changes, FUN_00030CD4; fw_v4 x2n_paw3950_tune() is the same].
+  // The public Pulsar app never shows it (its default config only carries "angleTune": 0).
+  // Turbo mode (0xB5): 0 = fixed 13.3k FPS (B07:42=20, B06:53=3, B06:62=3),
+  // 1 = fixed 20k FPS (B07:42=40, B06:53=1, B06:62=1) [S stock 0xB5 turbo byte; fw_v4 x2n_paw3950.c].
+  const PROF = { RATE: 0x00, STAGES: 0x02, STAGE: 0x04, LOD: 0x0A, DPI: 0x0C, SLEEP: 0xAD,
+    TURBO: 0xB5, ANGLE: 0xBD, ANGLE_EN: 0xBF };
+  const MAX_STAGES = 8;
+
+  // Rate byte [S app.js _i(): <= 1000 Hz -> 1000/Hz, else Hz/2000*16; fw_v4 x2n_dpi_act.h cycle].
+  const RATES = [
+    { hz: 125, v: 8 }, { hz: 250, v: 4 }, { hz: 500, v: 2 }, { hz: 1000, v: 1 },
+    { hz: 2000, v: 0x10 }, { hz: 4000, v: 0x20 }, { hz: 8000, v: 0x40 },
+  ];
+  // Lift-off: owner 2026-11-27, firmware maps 1 -> 1 mm, 2 -> 2 mm, 3 -> 0.7 mm (spec §13.6).
+  const LODS = [{ mm: '0.7 mm', v: 3 }, { mm: '1 mm', v: 1 }, { mm: '2 mm', v: 2 }];
+  // Sleep: value = idle time / 10 s; 0 = no light sleep (deep sleep still after 5 min untouched)
+  // [S fw_v4/mouse/src/system/x2n_idle.h; options = app lang file LightOffTimeOptions].
+  const SLEEPS = [
+    { label: 'off', v: 0 },  // deep sleep still after 5 min untouched
+    { label: '10 s', v: 1 }, { label: '30 s', v: 3 }, { label: '1 min', v: 6 },
+    { label: '5 min', v: 30 }, { label: '10 min', v: 60 }, { label: '30 min', v: 180 },
+  ];
+  // DFU reset payloads, the same 17-byte frames tools/updater/x2n_updater.py sends [S].
+  const DFU = {
+    mouse: [],                    // 08 0D 00 00 00 00 ...
+    ch32: [0x00, 0x01, 0xD3],     // 08 0D 00 00 00 03 00 01 D3 ...
+    nrf: [0x01, 0x05, 0xD3],      // 08 0D 00 00 00 03 01 05 D3 ...
+  };
+
+  const DPI_MIN = 50, DPI_MAX = 30000, DPI_STEP = 50;
+  // ~1 degree per step, 2's complement; the datasheet's examples span -30..+30 [S PAW3950DM v1.2
+  // Angle_Tune1], so the page stays inside that range [I].
+  const ANGLE_MIN = -30, ANGLE_MAX = 30;
+
+  function seal(p) {
+    let s = RID;
+    for (let i = 0; i < 15; i++) s += p[i];
+    p[15] = (0x55 - s) & 0xFF;
+    return p;
+  }
+
+  function checkOk(p) {
+    let s = RID;
+    for (let i = 0; i < 16; i++) s += p[i];
+    return (s & 0xFF) === 0x55;
+  }
+
+  /** 16-byte payload for `op`, optional address, data (<= 10 bytes) and explicit length. */
+  function frame(op, addr = 0, data = [], len = data.length) {
+    if (data.length > 10) throw new Error('data > 10 bytes');
+    const p = new Uint8Array(16);
+    p[0] = op;
+    p[2] = (addr >> 8) & 0xFF;
+    p[3] = addr & 0xFF;
+    p[4] = len;
+    for (let i = 0; i < data.length; i++) p[5 + i] = data[i] & 0xFF;
+    return seal(p);
+  }
+
+  /** Two-byte profile field write: value, 0x55 - value [S app.js ai()]. */
+  function writeByte(addr, v) { return frame(OP.CFG_WRITE, addr, [v, (0x55 - v) & 0xFF]); }
+  function read(addr, len) { return frame(OP.CFG_READ, addr, [], len); }
+
+  /** Is `rep` the answer to `req`?  Bytes 0 and 2 echo the request (2..4 for op 0x08); byte 1 is
+   * the status, so it is not compared (spec §13.6).  Other input reports are ignored. */
+  function matches(req, rep) {
+    if (rep.length < 16 || rep[0] !== req[0] || rep[2] !== req[2]) return false;
+    if (req[0] === OP.CFG_READ && (rep[3] !== req[3] || rep[4] !== req[4])) return false;
+    if ((req[0] === OP.DONGLE_REC_GET || req[0] === OP.DONGLE_REC_SET) && rep[3] !== req[3]) return false;
+    return checkOk(rep);
+  }
+
+  /** DPI stage entry (4 bytes) for a DPI value.  The firmware decode is x2n_paw3950_cpi_value
+   * [S fw_v4/mouse/src/sensor/x2n_paw3950.c]: raw = e0 | ((e2 >> 2) & 3) << 8;
+   * (e2 & 0x22) == 0 -> DPI = (raw + 1) * 10, else DPI = raw * 50 + 10050; e2 & 0x11 doubles.
+   * We never set 0x11 (no doubling); Y mirrors X in e1 / e2 bits 4..7 as the stock app writes. */
+  function dpiEncode(dpi) {
+    dpi = clampDpi(dpi);
+    let raw, ex;
+    if (dpi <= 10000) { raw = dpi / 10 - 1; ex = 0; } else { raw = (dpi - 10050) / 50; ex = 2; }
+    const hi = (raw >> 8) & 3;
+    const e = [raw & 0xFF, raw & 0xFF, (hi << 2) | (hi << 6) | ex | (ex << 4), 0];
+    e[3] = (0x55 - (e[0] + e[1] + e[2])) & 0xFF;
+    return e;
+  }
+
+  /** Inverse of dpiEncode for the X half (same formula as the firmware). */
+  function dpiDecode(e) {
+    const raw = e[0] | (((e[2] >> 2) & 3) << 8);
+    let v = (e[2] & 0x22) === 0 ? (raw + 1) * 10 : raw * 50 + 10050;
+    v &= 0xFFFF;
+    if (e[2] & 0x11) v = (v & 0x7FFF) << 1;
+    return v;
+  }
+
+  function clampDpi(d) {
+    d = Math.round(Number(d) / DPI_STEP) * DPI_STEP;
+    return Math.min(DPI_MAX, Math.max(DPI_MIN, d));
+  }
+
+  function clampAngle(a) {
+    a = Math.round(Number(a)) || 0;
+    return Math.min(ANGLE_MAX, Math.max(ANGLE_MIN, a));
+  }
+
+  /** Angle in degrees from the two profile bytes; 0 when Angle Tune is off. */
+  function angleDecode(val, en) { return en === 1 ? (val << 24) >> 24 : 0; }
+
+  /** Writes that set the sensor angle, in order: [addr, value] pairs for writeByte.  0 = off
+   * (the firmware then writes 0x78 = 0 and 0x77 = 0); otherwise the angle first, then enable. */
+  function angleWrites(deg) {
+    deg = clampAngle(deg);
+    if (deg === 0) return [[PROF.ANGLE, 0], [PROF.ANGLE_EN, 0]];
+    return [[PROF.ANGLE, deg & 0xFF], [PROF.ANGLE_EN, 1]];
+  }
+
+  function rateHz(v) { const r = RATES.find((x) => x.v === v); return r ? r.hz : null; }
+  function version(rep) { return 'v' + rep[5] + '.' + rep[6].toString(16).padStart(2, '0'); }
+  function battery(rep) {
+    return { pct: rep[5], charging: rep[6] === 1, mv: (rep[7] << 8) | rep[8] };
+  }
+  function pairState(rep) {
+    const m = { 1: 'window open', 2: 'idle', 3: 'paired' };
+    return { mode: rep[5], text: m[rep[5]] || 'unknown (' + rep[5] + ')', secs: rep[6] };
+  }
+
+  /** 0x15 reply -> the dongle's stock host record; LED on unless mode byte 0 is 0. */
+  function dongleRec(rep) {
+    if (rep[4] !== 10) return null;
+    const rec = Array.from(rep.slice(5, 15));
+    return { rec, mode: rec[0], ledOn: rec[0] !== 0 };
+  }
+
+  /** 0x14 frame that switches the dongle LED and keeps the other 9 record bytes.  On keeps a
+   * non-zero mode and otherwise writes 1 ("Connect"), as the Pulsar app's switch does. */
+  function dongleLedFrame(rec, on) {
+    const d = rec.slice(0, 10);
+    d[0] = on ? (rec[0] || 1) : 0;
+    return frame(OP.DONGLE_REC_SET, 0, d, 10);
+  }
+
+  /** Dongle LED PWM brightness (0..255, CIE 1931 curved in dongle nRF): op 0x15/0x14 at addr 1. */
+  const DONGLE_BRIGHT_ADDR = 0x0001;
+  function clampBright(v) { return Math.min(255, Math.max(0, Math.round(Number(v)) || 0)); }
+  function dongleBrightGetFrame() { return frame(OP.DONGLE_REC_GET, DONGLE_BRIGHT_ADDR, [], 0); }
+  function dongleBrightSetFrame(v) { return frame(OP.DONGLE_REC_SET, DONGLE_BRIGHT_ADDR, [clampBright(v)], 1); }
+  function dongleBrightDecode(rep) { return rep[4] === 1 ? rep[5] : null; }
+
+  /** Decode a profile image (Uint8Array, >= 0xC1 bytes, 0xFF where not read). */
+  function decodeProfile(b) {
+    const stages = [];
+    for (let i = 0; i < MAX_STAGES; i++) stages.push(dpiDecode(b.slice(PROF.DPI + 4 * i, PROF.DPI + 4 * i + 4)));
+    return {
+      rate: b[PROF.RATE], rateHz: rateHz(b[PROF.RATE]),
+      stages: b[PROF.STAGES], stage: b[PROF.STAGE], lod: b[PROF.LOD],
+      dpi: stages, sleep: b[PROF.SLEEP],
+      turbo: b[PROF.TURBO] === 1,
+      angle: angleDecode(b[PROF.ANGLE], b[PROF.ANGLE_EN]),
+    };
+  }
+
+  /** The reads needed for decodeProfile: [addr, len] pairs, <= 10 bytes each. */
+  function profileReads() {
+    const r = [];
+    for (let a = 0; a < PROF.DPI + 4 * MAX_STAGES; a += 10) r.push([a, Math.min(10, PROF.DPI + 4 * MAX_STAGES - a)]);
+    r.push([PROF.SLEEP, 2]);
+    r.push([PROF.TURBO, 2]); // 0xB5..0xB6: turbo mode (20k FPS) + check
+    r.push([PROF.ANGLE, 4]); // 0xBD..0xC0: angle + check, enable + check
+    return r;
+  }
+
+  /** 0xE5 frame: start (true) or stop (false) the raw image stream. */
+  function rawFrame(on) { return frame(OP.RAW_IMAGE, 0, [on ? 1 : 0], 1); }
+
+  /** Feature report 0x09 bytes (with or without the leading report ID) -> header fields + pixels,
+   * or null when the length is wrong. */
+  function rawDecode(b) {
+    const n = RAW.HDR + RAW.PIXELS;
+    let o;
+    if (b.length === n + 1 && b[0] === RAW.ID) o = 1;
+    else if (b.length === n) o = 0;
+    else return null;
+    const f = b[o + 1];
+    return {
+      seq: b[o], flags: f, errs: b[o + 2], why: b[o + 3],
+      active: (f & RAW.F_ACTIVE) !== 0, valid: (f & RAW.F_VALID) !== 0,
+      err: (f & RAW.F_ERR) !== 0, wired: (f & RAW.F_WIRED) !== 0,
+      pixels: b.subarray(o + RAW.HDR, o + n),
+    };
+  }
+
+  /** Screen position of pixel i (sensor order Data[0..1295]) in the surface-referenced view
+   * [S PAW3950DM datasheet v1.2 §7.4.6.2 "Raw Data Map (Surface Referenced)": column c holds
+   * 36c..36c+35, 36c+35 at the top]. */
+  function rawXY(i) { return { x: Math.floor(i / RAW.H), y: RAW.H - 1 - (i % RAW.H) }; }
+
+  /** min / max / mean of the pixels. */
+  function rawStats(px) {
+    let mn = 255, mx = 0, sum = 0;
+    for (let i = 0; i < px.length; i++) { const v = px[i]; if (v < mn) mn = v; if (v > mx) mx = v; sum += v; }
+    return { min: mn, max: mx, mean: px.length ? sum / px.length : 0 };
+  }
+
+  function dfuFrame(target) {
+    const d = DFU[target];
+    if (!d) throw new Error('unknown DFU target ' + target);
+    return frame(OP.DFU, 0, d);
+  }
+
+  const api = {
+    RID, OP, PROF, MAX_STAGES, RATES, LODS, SLEEPS, DFU, DPI_MIN, DPI_MAX, DPI_STEP,
+    ANGLE_MIN, ANGLE_MAX,
+    seal, checkOk, frame, writeByte, read, matches, dpiEncode, dpiDecode, clampDpi,
+    clampAngle, angleDecode, angleWrites,
+    rateHz, version, battery, pairState, decodeProfile, profileReads, dfuFrame,
+    dongleRec, dongleLedFrame,
+    DONGLE_BRIGHT_ADDR, clampBright, dongleBrightGetFrame, dongleBrightSetFrame, dongleBrightDecode,
+    RAW, rawFrame, rawDecode, rawXY, rawStats,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.X2NProto = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script id="x2n-app">
+/* App block — X2N v4 minimal WebHID app (spec wireless/spec_x2n_v4.md §13.6).
+ *
+ * Transport rules (§13.6): one command in flight; wait >= 1 s per try for the report-8 answer
+ * whose bytes 0 and 2 echo the request (2..4 for op 0x08); ignore every other input report;
+ * at most 3 tries.  Wireless answers come only while the mouse is still, so after a timed-out try
+ * the page says "waiting for the mouse to stop" instead of failing (the dongle absorbs the
+ * byte-identical resends).  Ops 0x03 / 0x04 are polled every 5 s; the dongle answers them
+ * itself, so the poll never wakes the air link.
+ *
+ * Nothing here talks to the network.  Byte layouts live in the x2n-protocol block above (host-tested).
+ */
+'use strict';
+
+const P = window.X2NProto;
+const VID = 0x3710;
+const PID_MOUSE = 0x3510;  // wired mouse, normal mode [S tools/updater/x2n_updater.py]
+const PID_DONGLE = 0x5406; // 8K dongle, normal mode [S same]
+const WAIT_MS = 1000;
+const TRIES = 3;
+const POLL_MS = 5000;
+
+const $ = (id) => document.getElementById(id);
+const st = {
+  dev: null, wired: false, busy: null, queue: Promise.resolve(), pending: null,
+  online: null, prof: new Uint8Array(256).fill(0xFF), pollT: null, pairT: null, drec: null,
+  raw: { on: false, run: null, last: null, times: [], errs: 0 },
+};
+
+// ------------------------------------------------------------------ log / status
+function log(msg, cls) {
+  const li = document.createElement('li');
+  li.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  if (cls) li.className = cls;
+  const ul = $('log');
+  ul.prepend(li);
+  while (ul.children.length > 200) ul.lastChild.remove();
+}
+function hex(b) { return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(' '); }
+function setStatus(text, cls) { const e = $('status'); e.textContent = text; e.className = 'status ' + (cls || ''); }
+
+// ------------------------------------------------------------------ transport
+function onInput(ev) {
+  if (ev.reportId !== P.RID) return;
+  const rep = new Uint8Array(ev.data.buffer, ev.data.byteOffset, ev.data.byteLength);
+  const w = st.pending;
+  if (w && P.matches(w.req, rep)) {
+    st.pending = null;
+    w.resolve(Uint8Array.from(rep));
+  }
+  // anything else (stock 08 0A status reports, late answers) is ignored on purpose
+}
+
+function waitReply(req, ms) {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => { if (st.pending && st.pending.req === req) st.pending = null; resolve(null); }, ms);
+    st.pending = { req, resolve: (r) => { clearTimeout(t); resolve(r); } };
+  });
+}
+
+/** Send one command; resolves to the reply payload (16 bytes) or null.  Serialised. */
+function send(req, opt = {}) {
+  const run = async () => {
+    const tries = opt.tries || TRIES;
+    for (let i = 0; i < tries; i++) {
+      if (!st.dev) return null;
+      const p = waitReply(req, opt.wait || WAIT_MS);
+      try { await st.dev.sendReport(P.RID, req); } catch (e) { log('send failed: ' + e.message, 'err'); st.pending = null; return null; }
+      const rep = await p;
+      if (rep) {
+        if (!opt.quiet) setStatus(st.wired ? 'connected (wired)' : 'connected (dongle)', 'ok');
+        return rep;
+      }
+      if (!opt.quiet && !st.wired) setStatus('waiting for the mouse to stop…', 'wait');
+    }
+    if (!opt.quiet) { log('no answer to ' + hex(req.slice(0, 5)), 'err'); setStatus('no answer', 'err'); }
+    return null;
+  };
+  const r = st.queue.then(run, run);
+  st.queue = r.catch(() => null);
+  return r;
+}
+
+// Settings are shown only after a complete read: the 0xFF placeholder buffer decodes to nonsense
+// (56864 DPI, rate 255), and a half-read profile would mix fresh and placeholder bytes.
+async function readProfile() {
+  const prof = new Uint8Array(256).fill(0xFF);
+  for (const [a, n] of P.profileReads()) {
+    const rep = await send(P.read(a, n));
+    if (!rep || rep[1] !== 0) { log('read 0x' + a.toString(16) + ' failed', 'err'); return false; }
+    for (let i = 0; i < n; i++) prof[a + i] = rep[5 + i];
+  }
+  if (!st.dev) return false;
+  st.prof = prof;
+  render();
+  document.body.classList.add('prof');
+  return true;
+}
+
+async function write(addr, data, what) {
+  if (!canTunnel()) return false;
+  const rep = await send(P.frame(P.OP.CFG_WRITE, addr, data));
+  if (!rep) return false;
+  if (rep[1] !== 0) { log(what + ': mouse refused (status ' + rep[1] + ')', 'err'); return false; }
+  data.forEach((v, i) => { st.prof[addr + i] = v; });
+  log(what + ' written');
+  return true;
+}
+const writeByte = (addr, v, what) => write(addr, [v, (0x55 - v) & 0xFF], what);
+
+function canTunnel() {
+  if (!st.dev) return false;
+  if (!st.wired && st.online === false) { setStatus('mouse asleep or out of range: move it', 'wait'); return false; }
+  return true;
+}
+
+// ------------------------------------------------------------------ connect
+let connecting = false;
+async function connect() {
+  if (connecting) return;           // a second click while the first connect is still running
+  connecting = true;
+  try { await connectRun(); } finally { connecting = false; }
+}
+
+async function connectRun() {
+  if (!('hid' in navigator)) { setStatus('this browser has no WebHID (use Chrome or Edge)', 'err'); return; }
+  let devs;
+  try { devs = await navigator.hid.requestDevice({ filters: [{ vendorId: VID }] }); } catch (e) { return; }
+  const dev = devs.find((d) => d.collections.some((c) =>
+    c.outputReports.some((r) => r.reportId === P.RID) && c.inputReports.some((r) => r.reportId === P.RID)));
+  if (!dev) { setStatus('no vendor interface (report 8) on the chosen device', 'err'); return; }
+  await disconnect();
+  if (!dev.opened) await dev.open();
+  st.dev = dev;
+  st.wired = dev.productId === PID_MOUSE;
+  st.online = st.wired ? true : null;
+  dev.addEventListener('inputreport', onInput);
+  log('opened ' + dev.productName + ' (' + dev.vendorId.toString(16) + ':' + dev.productId.toString(16) + ')');
+  if (dev.productId !== PID_MOUSE && dev.productId !== PID_DONGLE) log('unknown product id; treating it as a dongle', 'err');
+  document.body.classList.toggle('wired', st.wired);
+  document.body.classList.add('connected');
+  setStatus(st.wired ? 'connected (wired)' : 'connected (dongle)', 'ok');
+  if (!st.wired) {
+    // The CH32 answers 0x03 from its cached link status and only *schedules* a fresh status poll
+    // when that cache is stale [S fw_v4/dongle/ch32/src/v4/v4c_host.c v4c_host_request_local], so
+    // the first answer after an idle spell can be a stale "offline".  Ask again a few times.
+    for (let i = 0; i < 5; i++) {
+      await checkOnline();
+      if (st.online) break;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  await poll();
+  if (!st.wired) await readDongleLed();
+  await versions();
+  if (st.wired || st.online) await readProfile();
+  if (st.dev === dev) st.pollT = setInterval(poll, POLL_MS);  // not if unplugged/disconnected meanwhile
+}
+
+async function disconnect() {
+  st.raw.on = false;                // the loop sees it; the mouse stops 1 s after the last GET
+  clearInterval(st.pollT); clearInterval(st.pairT);
+  st.pollT = st.pairT = null;
+  if (st.dev) {
+    st.dev.removeEventListener('inputreport', onInput);
+    try { await st.dev.close(); } catch (e) { /* already gone */ }
+  }
+  st.dev = null; st.pending = null; st.online = null;
+  st.prof = new Uint8Array(256).fill(0xFF);
+  st.drec = null;
+  // values from the previous device must not show for the next one
+  for (const id of ['online', 'battery', 'verMouse', 'verCh32', 'verNrf', 'pairState', 'dongleLedState', 'dongleBrightVal']) $(id).textContent = '--';
+  document.body.classList.remove('connected', 'prof');
+  setStatus('not connected', '');
+}
+
+// ------------------------------------------------------------------ periodic
+async function poll() {
+  if (!st.dev) return;
+  if (!st.wired && st.pollT) {
+    const was = st.online;
+    await checkOnline();
+    // was !== true (not === false): a first check that got no answer leaves st.online null, and
+    // the mouse must still be read once it shows up.
+    if (st.online && was !== true) {
+      log('mouse online');
+      await readProfile();
+      await versions(true);
+    }
+  }
+  const b = await send(P.frame(P.OP.BATTERY), { tries: 1, quiet: true });
+  if (b && b[1] === 0) {
+    const x = P.battery(b);
+    $('battery').textContent = x.pct + ' %' + (x.charging ? ' (charging)' : '') + (x.mv ? ', ' + x.mv + ' mV' : '');
+  }
+}
+
+async function checkOnline() {
+  const r = await send(P.frame(P.OP.ONLINE), { tries: 1, quiet: true });
+  if (!r || r[1] !== 0) return;
+  st.online = r[5] === 1;
+  $('online').textContent = st.online ? 'online' : 'asleep / offline (move the mouse)';
+}
+
+async function versions(mouseOnly) {
+  const ask = async (op, el, quiet) => {
+    const r = await send(P.frame(op), { tries: quiet ? 1 : TRIES, quiet });
+    $(el).textContent = r && r[1] === 0 ? P.version(r) : '--';
+  };
+  if (!st.wired && !mouseOnly) {
+    await ask(P.OP.DONGLE_VER, 'verCh32', true);
+    await ask(P.OP.RADIO_VER, 'verNrf', false);
+  }
+  if (st.wired || st.online) await ask(P.OP.VERSION, 'verMouse', false);
+}
+
+// ------------------------------------------------------------------ render
+function opt(sel, items, val) {
+  sel.innerHTML = '';
+  for (const it of items) {
+    const o = document.createElement('option');
+    o.value = it.v; o.textContent = it.label;
+    sel.appendChild(o);
+  }
+  if (val !== undefined) sel.value = String(val);
+}
+
+function render() {
+  const p = P.decodeProfile(st.prof);
+  opt($('rate'), P.RATES.map((r) => ({ v: r.v, label: r.hz + ' Hz' })), p.rate);
+  opt($('lod'), P.LODS.map((l) => ({ v: l.v, label: l.mm })), p.lod);
+  opt($('sleep'), P.SLEEPS.map((s) => ({ v: s.v, label: s.label })), p.sleep);
+  if (!P.SLEEPS.some((s) => s.v === p.sleep)) $('sleep').insertAdjacentHTML('afterbegin', '<option selected value="' + p.sleep + '">' + p.sleep * 10 + ' s</option>');
+  $('angle').value = p.angle;
+  $('turbo').checked = p.turbo;
+  const n = p.stages >= 1 && p.stages <= P.MAX_STAGES ? p.stages : 1;
+  opt($('stages'), Array.from({ length: P.MAX_STAGES }, (_, i) => ({ v: i + 1, label: String(i + 1) })), n);
+  const box = $('dpiStages');
+  box.innerHTML = '';
+  // All 8 stages are shown; the ones past the stage count are greyed out and read-only (their stored
+  // DPI still shows, so raising the count brings back known values).
+  for (let i = 0; i < P.MAX_STAGES; i++) {
+    const off = i >= n ? ' disabled' : '';
+    const row = document.createElement('div');
+    row.className = 'stage' + (i === p.stage && !off ? ' on' : '') + (off ? ' off' : '');
+    const dpi = p.dpi[i] >= P.DPI_MIN && p.dpi[i] <= P.DPI_MAX ? p.dpi[i] : '';
+    row.innerHTML = '<label class="pick" title="' + (off ? 'Stage ' + (i + 1) + ' is not enabled (raise Stages)' : 'Make stage ' + (i + 1) + ' active') +
+      '"><input type="radio" name="cur" value="' + i + '"' + (i === p.stage && !off ? ' checked' : '') + off + '><span>' + (i + 1) + '</span></label>' +
+      '<input type="number" min="' + P.DPI_MIN + '" max="' + P.DPI_MAX + '" step="' + P.DPI_STEP + '" value="' + dpi +
+      '" data-i="' + i + '" aria-label="Stage ' + (i + 1) + ' DPI"' + off + '><span class="unit">DPI</span>';
+    box.appendChild(row);
+  }
+}
+
+// ------------------------------------------------------------------ handlers
+async function onStages() {
+  const n = Number($('stages').value);
+  if (!(await writeByte(P.PROF.STAGES, n, 'stage count'))) return render();
+  if (st.prof[P.PROF.STAGE] >= n) await writeByte(P.PROF.STAGE, 0, 'current stage');
+  render();
+}
+
+async function onDpi(ev) {
+  const t = ev.target;
+  if (t.name === 'cur') document.querySelectorAll('#dpiStages .stage').forEach((r, i) => r.classList.toggle('on', i === Number(t.value)));
+  if (t.name === 'cur') { if (!(await writeByte(P.PROF.STAGE, Number(t.value), 'current stage'))) render(); return; }
+  if (t.dataset.i === undefined) return;
+  const i = Number(t.dataset.i);
+  const dpi = P.clampDpi(t.value);
+  t.value = dpi;
+  if (!(await write(P.PROF.DPI + 4 * i, P.dpiEncode(dpi), 'stage ' + (i + 1) + ' = ' + dpi + ' DPI'))) render();
+}
+
+async function onAngle(ev) {
+  const deg = P.clampAngle(ev.target.value);
+  ev.target.value = deg;
+  for (const [addr, v] of P.angleWrites(deg)) {
+    const what = addr === P.PROF.ANGLE_EN ? (v ? 'sensor angle on' : 'sensor angle off') : 'sensor angle ' + deg + '\u00b0';
+    if (!(await writeByte(addr, v, what))) return render();
+  }
+}
+
+async function pairStart() {
+  if (st.wired) return;
+  // 0x05 with len 2 opens the dongle's pairing window [S fw_v4/dongle/nrf/src/v4d_logic.h]
+  const r = await send(P.frame(P.OP.PAIR_START, 0, [0, 0], 2));
+  if (!r || r[1] !== 0) { log('pairing start refused', 'err'); return; }
+  log('pairing window open: hold left + right + middle on the mouse for 3 s');
+  clearInterval(st.pairT);
+  st.pairT = setInterval(async () => {
+    const s = await send(P.frame(P.OP.PAIR_STATE, 0, [], 0), { tries: 1, quiet: true });
+    if (!s || s[1] !== 0) return;
+    const x = P.pairState(s);
+    $('pairState').textContent = x.text + (x.mode === 1 ? ', ' + x.secs + ' s left' : '');
+    if (x.mode !== 1) { clearInterval(st.pairT); st.pairT = null; log('pairing: ' + x.text); }
+  }, 1000);
+}
+
+async function pairAbort() {
+  const r = await send(P.frame(P.OP.PAIR_ABORT));
+  log(r && r[1] === 0 ? 'pairing window closed' : 'no pairing window was open');
+}
+
+// Dongle status LED: stock host record byte 0 (0 = off), kept by the dongle radio chip itself, so
+// it works with the mouse asleep.  The dongle applies it at once and writes it to its flash the
+// next time the radio link is idle (mouse asleep/off or PC asleep), as it does with pairing data.
+async function readDongleLed() {
+  const r = await send(P.frame(P.OP.DONGLE_REC_GET), { tries: TRIES, wait: 600, quiet: true });
+  const x = r && r[1] === 0 ? P.dongleRec(r) : null;
+  st.drec = x ? x.rec : null;
+  $('dongleLed').checked = x ? x.ledOn : true;
+  $('dongleLed').disabled = !x;
+  $('dongleLedState').textContent = x ? (x.ledOn ? 'on' : 'off') : 'not supported by this dongle firmware';
+  const br = await send(P.dongleBrightGetFrame(), { tries: TRIES, wait: 600, quiet: true });
+  const bv = br && br[1] === 0 ? P.dongleBrightDecode(br) : null;
+  $('dongleBright').value = bv !== null ? bv : 255;
+  $('dongleBright').disabled = bv === null;
+  $('dongleBrightVal').textContent = bv !== null ? bv + ' / 255' : '--';
+}
+
+async function onDongleBright(ev) {
+  const v = P.clampBright(ev.target.value);
+  $('dongleBrightVal').textContent = v + ' / 255';
+  const r = await send(P.dongleBrightSetFrame(v));
+  if (!r || r[1] !== 0) { log('dongle LED brightness: no answer', 'err'); await readDongleLed(); return; }
+  log('dongle LED brightness ' + v + ' / 255 (saved in dongle flash)');
+}
+
+async function onDongleLed(ev) {
+  if (!st.drec) return;
+  const on = ev.target.checked;
+  const r = await send(P.dongleLedFrame(st.drec, on));
+  if (!r || r[1] !== 0) { log('dongle LED: no answer', 'err'); await readDongleLed(); return; }
+  st.drec = Array.from(r.slice(5, 15));
+  $('dongleLedState').textContent = on ? 'on' : 'off';
+  log('dongle LED ' + (on ? 'on' : 'off') + ' (saved in the dongle once the mouse sleeps or the PC sleeps)');
+}
+
+// ------------------------------------------------------------------ raw sensor image
+// Wired only: op 0xE5 starts the stream, then feature report 0x09 is read in a loop (one image per
+// GET, header seq tells new from repeated). The mouse ends the stream 1 s after the last GET, so a
+// closed tab or a pulled cable cannot leave it in raw mode [S x2n_rawimg_logic.h keepalive].
+const rawSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function rawUi(on) {
+  st.raw.on = on;
+  $('rawStart').disabled = on;
+  $('rawStop').disabled = !on;
+  document.body.classList.toggle('raw', on);
+}
+
+async function rawStart() {
+  if (!st.dev || !st.wired || st.raw.run) return;
+  const r = await send(P.rawFrame(true));
+  if (!r) return;
+  if (r[1] !== 0) { log('sensor image refused (status ' + r[1] + '): cable only, sensor present', 'err'); return; }
+  log('sensor image stream started');
+  rawUi(true);
+  st.raw.times = [];
+  st.raw.run = rawLoop().finally(() => { st.raw.run = null; rawUi(false); });
+}
+
+async function rawStop() {
+  if (!st.raw.on) return;
+  st.raw.on = false;
+  if (st.raw.run) await st.raw.run;
+  if (st.dev) {
+    const r = await send(P.rawFrame(false), { quiet: true });
+    log(r && r[1] === 0 ? 'sensor image stream stopped' : 'sensor image stop: no answer (the mouse stops by itself in 1 s)');
+  }
+}
+
+async function rawLoop() {
+  const dev = st.dev;
+  let seq = -1, stale = 0;
+  while (st.raw.on && st.dev === dev) {
+    let b;
+    try {
+      const dv = await dev.receiveFeatureReport(P.RAW.ID);
+      b = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+    } catch (e) { log('sensor image read failed: ' + e.message, 'err'); return; }
+    const d = P.rawDecode(b);
+    if (!d) { log('sensor image: unexpected report length ' + b.length + ' (firmware without the stream?)', 'err'); return; }
+    if (!d.active) {
+      log(d.wired ? 'sensor image stream ended by the mouse' + (P.RAW.WHY[d.why] ? ': ' + P.RAW.WHY[d.why] : '')
+                  : 'sensor image: mouse not on the cable', 'err');
+      return;
+    }
+    if (d.valid && d.seq !== seq) {
+      seq = d.seq; stale = 0;
+      st.raw.last = Uint8Array.from(d.pixels);
+      st.raw.errs = d.errs;
+      const now = performance.now();
+      st.raw.times.push(now);
+      while (st.raw.times.length && st.raw.times[0] < now - 1000) st.raw.times.shift();
+      rawDraw();
+    } else if (++stale > 1) {
+      await rawSleep(2);              // no new image yet: let the capture run
+    }
+  }
+}
+
+function rawDraw() {
+  const px = st.raw.last;
+  if (!px) return;
+  const cv = $('rawCanvas'), ctx = cv.getContext('2d');
+  const img = ctx.createImageData(P.RAW.W, P.RAW.H);
+  const s = P.rawStats(px);
+  const stretch = $('rawStretch').checked && s.max > s.min;
+  for (let i = 0; i < P.RAW.PIXELS; i++) {
+    let v = px[i];
+    if (stretch) v = Math.round((v - s.min) * 255 / (s.max - s.min));
+    const { x, y } = P.rawXY(i);
+    const o = 4 * (y * P.RAW.W + x);
+    img.data[o] = img.data[o + 1] = img.data[o + 2] = v;
+    img.data[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  $('rawSave').disabled = false;
+  $('rawInfo').textContent = st.raw.times.length + ' fps\n' +
+    'min ' + s.min + '  max ' + s.max + '  mean ' + s.mean.toFixed(1) + '\n' +
+    'capture errors ' + st.raw.errs;
+}
+
+// Ctrl+C: the image as shown (stretch included), 8x nearest-neighbour, as PNG on the clipboard.
+async function rawCopy() {
+  if (!st.raw.last) return false;
+  const src = $('rawCanvas'), k = 8;
+  const cv = document.createElement('canvas');
+  cv.width = src.width * k; cv.height = src.height * k;
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(src, 0, 0, cv.width, cv.height);
+  try {
+    const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    log('sensor image copied (' + cv.width + ' x ' + cv.height + ' PNG)');
+  } catch (e) { log('copy failed: ' + e.message, 'err'); }
+  return true;
+}
+
+function rawKey(e) {
+  if (e.key === 'Escape' && st.raw.on) { e.preventDefault(); rawStop(); return; }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'c' || e.key === 'C') && st.raw.last) {
+    const sel = window.getSelection();
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if ((sel && !sel.isCollapsed) || tag === 'INPUT' || tag === 'TEXTAREA') return; // normal text copy
+    e.preventDefault();
+    rawCopy();
+  }
+}
+
+function rawSave() {
+  if (!st.raw.last) return;
+  $('rawCanvas').toBlob((blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'x2n_sensor_' + new Date().toISOString().replace(/[:.]/g, '-') + '.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'image/png');
+}
+
+async function dfu(target) {
+  const names = { mouse: 'the mouse (wired)', ch32: 'the dongle USB chip (CH32)', nrf: 'the dongle radio chip (nRF52820)' };
+  if (st.raw.on) await rawStop();
+  if (!confirm('Reset ' + names[target] + ' into its bootloader?\n\nIt stays there until an image is flashed with ' +
+    'tools/updater/x2n_updater.py (the updater sends this reset itself too).')) return;
+  const req = P.dfuFrame(target);
+  log('DFU entry ' + target + ': ' + hex(req));
+  await send(req, { tries: 1, quiet: true });
+  await disconnect();
+}
+
+function init() {
+  $('connect').onclick = connect;
+  $('disconnect').onclick = disconnect;
+  $('reload').onclick = () => readProfile();
+  // a select that failed to write goes back to the value the mouse really has
+  const sel = (id, addr, what) => { $(id).onchange = async (e) => { if (!(await writeByte(addr, Number(e.target.value), what))) render(); }; };
+  sel('rate', P.PROF.RATE, 'polling rate');
+  sel('lod', P.PROF.LOD, 'lift-off distance');
+  sel('sleep', P.PROF.SLEEP, 'sleep timeout');
+  $('angle').onchange = onAngle;
+  $('turbo').onchange = async (e) => {
+    const on = e.target.checked;
+    if (!(await writeByte(P.PROF.TURBO, on ? 1 : 0, 'turbo mode ' + (on ? 'on (20k FPS)' : 'off (13.3k FPS)')))) render();
+  };
+  $('stages').onchange = onStages;
+  $('dpiStages').addEventListener('change', onDpi);
+  $('pairStart').onclick = pairStart;
+  $('pairAbort').onclick = pairAbort;
+  $('dongleLed').onchange = onDongleLed;
+  $('dongleBright').oninput = (e) => { $('dongleBrightVal').textContent = e.target.value + ' / 255'; };
+  $('dongleBright').onchange = onDongleBright;
+  document.querySelectorAll('[data-dfu]').forEach((b) => { b.onclick = () => dfu(b.dataset.dfu); });
+  $('rawStart').onclick = rawStart;
+  $('rawStop').onclick = rawStop;
+  $('rawSave').onclick = rawSave;
+  document.addEventListener('keydown', rawKey);
+  $('rawStretch').onchange = rawDraw;
+  window.addEventListener('pagehide', () => { if (st.raw.on && st.dev) { st.raw.on = false; st.dev.sendReport(P.RID, P.rawFrame(false)).catch(() => {}); } });
+  if ('hid' in navigator) navigator.hid.addEventListener('disconnect', (e) => { if (e.device === st.dev) { log('device unplugged'); disconnect(); } });
+  render();
+}
+init();
+</script>
+</body>
+</html>
